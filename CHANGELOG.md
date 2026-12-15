@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-15)
+
+- Added browser login: opens an isolated Chromium window, waits for Cloudflare dashboard sign-in, creates a scoped API token (Workers AI Write, Account Settings Read, Account Analytics Read) through the dashboard session, and closes the window on success.
+- Manual API token login remains available as the second method.
+
 ## 0.1.1 (2026-12-15)
 
 - Documentation cleanup: standalone project docs.

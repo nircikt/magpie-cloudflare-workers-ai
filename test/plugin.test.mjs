@@ -126,16 +126,16 @@ test("provider.models declares all five modality booleans and top-level toolcall
 
 test("authorize rejects empty token, bad account id and missing account id", async () => {
   const plugin = await CloudflareWorkersAIPlugin({}, opts());
-  const method = plugin.auth.methods[0];
+  const method = plugin.auth.methods.find((m) => m.type === "api");
   assert.deepEqual(await method.authorize({ token: "" }), { type: "failed", error: "API Token required" });
   assert.match((await method.authorize({ token: "tok", accountId: "xyz" })).error, /32 hex/);
   const noAccount = await CloudflareWorkersAIPlugin({}, { verifyToken: false, fetchImpl: mockFetch(async () => new Response("{}")) });
-  assert.match((await noAccount.auth.methods[0].authorize({ token: "tok" })).error, /Account ID required/);
+  assert.match((await noAccount.auth.methods.find((m) => m.type === "api").authorize({ token: "tok" })).error, /Account ID required/);
 });
 
 test("authorize accepts valid credentials and writes type last with account identity", async () => {
   const plugin = await CloudflareWorkersAIPlugin({}, opts());
-  const result = await plugin.auth.methods[0].authorize({ token: "tok", accountId: ACCOUNT_ID });
+  const result = await plugin.auth.methods.find((m) => m.type === "api").authorize({ token: "tok", accountId: ACCOUNT_ID });
   assert.equal(result.type, "success");
   assert.equal(Object.keys(result).at(-1), "type");
   assert.equal(result.key, "tok");
@@ -152,7 +152,7 @@ test("authorize rejects a token Cloudflare verifies as invalid, but not a networ
       return new Response("{}");
     }),
   }));
-  assert.match((await rejected.auth.methods[0].authorize({ token: "tok", accountId: ACCOUNT_ID })).error, /rejected/);
+  assert.match((await rejected.auth.methods.find((m) => m.type === "api").authorize({ token: "tok", accountId: ACCOUNT_ID })).error, /rejected/);
 
   const offline = await CloudflareWorkersAIPlugin({}, opts({
     verifyToken: true,
@@ -160,7 +160,7 @@ test("authorize rejects a token Cloudflare verifies as invalid, but not a networ
       throw new Error("offline");
     }),
   }));
-  assert.equal((await offline.auth.methods[0].authorize({ token: "tok", accountId: ACCOUNT_ID })).type, "success");
+  assert.equal((await offline.auth.methods.find((m) => m.type === "api").authorize({ token: "tok", accountId: ACCOUNT_ID })).type, "success");
 });
 
 test("unauthenticated loader answers 401 with sign-in expired and never calls upstream", async () => {

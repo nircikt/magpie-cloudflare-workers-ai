@@ -2,13 +2,14 @@
 
 Cloudflare Workers AI provider 插件，支持 magpie 与 OpenCode 1.x/2.x。
 
-内置 43 个官方 Text Generation 模型目录，支持流式对话、工具调用、多账号、每日 Neurons 额度读取与完整的错误归一化。
+内置 43 个官方 Text Generation 模型目录，支持浏览器登录自动创建 API Token、流式对话、工具调用、多账号、每日 Neurons 额度读取与完整的错误归一化。
 
 ## 功能
 
 - 官方文档静态模型目录：43 个模型，包含 `@cf/deepseek-ai/deepseek-v4.1-flash-1214` 等最新模型，能力、上下文、价格、付费标记齐全。
 - `config()` 零网络：离线启动也有完整模型列表。
 - 实时目录合并：models.dev 结果覆盖静态目录，成功缓存 10 分钟、失败 30 秒，并发请求去重。
+- 浏览器登录：打开一次性 Chromium 窗口登录 Cloudflare 控制台，自动读取会话并创建仅含 Workers AI Write / Account Settings Read / Account Analytics Read 权限的 API Token，成功后自动关闭窗口。
 - 登录校验：`/user/tokens/verify` 验证 Token，强制 32 位 hex Account ID，多账号自动轮替。
 - 错误归一：429 必带 `Retry-After`（免费额度耗尽到次日 UTC 午夜，其它 30 秒）、401 标记过期、403 付费计划转模型级 404、410 弃用转 404、网络失败 503、超时 504、取消 499、200 JSON 业务错误转 502。
 - SSE 空闲看门狗：长时间无 `data:` 帧时主动报错。
@@ -28,13 +29,15 @@ magpie plugin add github:nircikt/magpie-cloudflare-workers-ai
 magpie plugin add D:/work/magpie-cloudflare-workers-ai
 ```
 
-登录：
+登录（推荐浏览器登录）：
 
 ```sh
 magpie plugin login cloudflare-workers-ai
 ```
 
-填写：
+选择「浏览器登录（自动创建 Workers AI API Token）」，在弹出的临时浏览器窗口里登录 Cloudflare 账号即可。窗口会在 Token 创建成功后自动关闭；登录失败时会保留窗口并在顶部显示原因。
+
+也可以选择手动填写 API Token：
 
 - **API Token**：需要 `Account → Workers AI → Edit` 权限；读取套餐名加 `Account Settings → Read`；读取真实已用 Neurons 加 `Account Analytics → Read`。
 - **Account ID**：32 位十六进制，登录框留空则使用插件选项 `accountId`。

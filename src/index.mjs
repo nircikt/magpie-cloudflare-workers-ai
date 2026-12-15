@@ -5,6 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { STATIC_MODEL_DEFS } from "./static-catalog.mjs";
+import { browserCloudflareLogin, mintDashboardToken } from "./browser-login.mjs";
 
 const PROVIDER = "cloudflare-workers-ai";
 const PROVIDER_NAME = "Cloudflare Workers AI";
@@ -609,6 +610,71 @@ export async function CloudflareWorkersAIPlugin(_input, options = {}) {
       provider: PROVIDER,
       maxConcurrency: 8,
       methods: [
+        {
+          type: "oauth",
+          label: "浏览器登录（自动创建 Workers AI API Token）",
+          async authorize() {
+            return {
+              url: "https://dash.cloudflare.com/login",
+              instructions: "会打开一次性 Chromium 窗口，请登录 Cloudflare；登录后自动创建仅含 Workers AI 权限的 API Token 并关闭窗口。",
+              method: "auto",
+              opened: true,
+              async callback(_value, { signal } = {}) {
+                try {
+                  return await browserCloudflareLogin({
+                    signal,
+                    preferredAccountId: accountId,
+                    onCapture: async ({ atok, cookies, account, email, userAgent }) => {
+                      try {
+                        const minted = await mintDashboardToken({
+                          atok,
+                          cookies,
+                          accountId: account.id,
+                          userAgent,
+                          fetchImpl,
+                          signal,
+                        });
+                        if (verifyToken) {
+                          try {
+                            const res = await fetchImpl(CF_TOKEN_VERIFY_URL, {
+                              headers: { authorization: `Bearer ${minted.token}` },
+                              redirect: "error",
+                              signal: timeoutSignal(10_000, signal),
+                            });
+                            if (res.status === 401 || res.status === 403) {
+                              return { done: false, error: "Cloudflare 拒绝了新建的 API Token" };
+                            }
+                          } catch {
+                            /* Network trouble must not block sign-in; the first request will surface auth errors. */
+                          }
+                        }
+                        const result = {
+                          key: minted.token,
+                          accountId: `${PROVIDER_NAME} · ${account.id.slice(0, 8)}`,
+                          uid: account.id,
+                          metadata: {
+                            accountId: account.id,
+                            tokenId: minted.tokenId,
+                            tokenName: minted.tokenName,
+                            authVia: "browser",
+                            ...(email ? { email } : {}),
+                          },
+                          type: "success",
+                        };
+                        return { done: true, result };
+                      } catch (e) {
+                        return { done: false, error: String(e?.message ?? e) };
+                      }
+                    },
+                  });
+                } catch (e) {
+                  if (e?.name === "AbortError") return { type: "failed", error: "登录已取消" };
+                  return { type: "failed", error: String(e?.message ?? e ?? "浏览器登录失败") };
+                }
+              },
+            };
+          },
+        },
         {
           type: "api",
           label: "Cloudflare API Token (requires Workers AI:Edit permission)",
