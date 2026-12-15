@@ -1,9 +1,7 @@
 // Cloudflare Workers AI provider plugin for magpie / OpenCode.
 //
-// Hardened fork of @magpie-community/opencode-cloudflare-workers-ai-auth.
-// Same channel and provider id (`cloudflare-workers-ai`); the differences are
-// documented in README.md. Static API tokens have no refresh endpoint, so this
-// plugin deliberately does not declare auth.refresh.
+// Provider id: `cloudflare-workers-ai`. Static API tokens have no refresh
+// endpoint, so this plugin deliberately does not declare auth.refresh.
 
 import { createHash } from "node:crypto";
 import { STATIC_MODEL_DEFS } from "./static-catalog.mjs";

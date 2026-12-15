@@ -1,16 +1,16 @@
-import { writeFileSync } from "node:fs";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-const execFileAsync = promisify(execFile);
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const PROXY = "http://127.0.0.1:7897";
+const here = dirname(fileURLToPath(import.meta.url));
 const slugs = process.argv.slice(2);
 const out = {};
 const errors = [];
 
 async function fetchText(url) {
-  const { stdout } = await execFileAsync("curl", ["-x", PROXY, "-sS", "--max-time", "30", url], { maxBuffer: 10 * 1024 * 1024 });
-  return stdout;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
 }
 
 function parse(md, slug) {
@@ -29,8 +29,8 @@ function parse(md, slug) {
   const tool = /^yes$/i.test(table["Function calling"] ?? "");
   const reasoningRaw = table["Reasoning"] ?? "";
   const reasoning = /^yes$/i.test(reasoningRaw) || /`?(none|low|medium|high|max)`?/i.test(reasoningRaw);
-  const efforts = [...reasoningRaw.matchAll(/`([^`]+)`/g)].map(m => m[1]).filter(v => ["none", "low", "medium", "high", "max"].includes(v));
-  const description = (md.match(/^description:\s*(.+)$/m)?.[1] ?? "");
+  const efforts = [...reasoningRaw.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((v) => ["none", "low", "medium", "high", "max"].includes(v));
+  const description = md.match(/^description:\s*(.+)$/m)?.[1] ?? "";
   const vision = /^yes$/i.test(table["Vision"] ?? "") || /^- Vision$/m.test(md) || /vision|multimodal|images/i.test(description);
   const price = table["Unit Pricing"] ?? "";
   const priceNums = [...price.matchAll(/\$([0-9.]+) per M (input|output|cached input) tokens/g)];
@@ -44,11 +44,13 @@ function parse(md, slug) {
   const paid = /Paid access required/i.test(md);
   const name = slug.split("/").pop();
   return {
-    id, slug, name,
+    id,
+    slug,
+    name,
     context,
     tool_call: tool,
     reasoning,
-    reasoning_efforts: [...new Set(efforts.filter(v => v !== "default"))],
+    reasoning_efforts: [...new Set(efforts.filter((v) => v !== "default"))],
     vision,
     cost,
     paid,
@@ -69,7 +71,11 @@ const workers = Array.from({ length: 4 }, async () => {
   }
 });
 await Promise.all(workers);
-writeFileSync("D:/work/cf-audit/static-catalog.json", JSON.stringify({ models: out, errors }, null, 2));
-console.log("models", Object.keys(out).length, "errors", errors.length);
-for (const [id, m] of Object.entries(out)) console.log(id, m.context, "tool", m.tool_call, "reason", m.reasoning, "vision", m.vision, "paid", m.paid, JSON.stringify(m.cost));
+const outputPath = join(here, "official-model-pages.json");
+mkdirSync(here, { recursive: true });
+writeFileSync(outputPath, JSON.stringify({ models: out, errors }, null, 2));
+console.log("models", Object.keys(out).length, "errors", errors.length, "->", outputPath);
+for (const [id, m] of Object.entries(out)) {
+  console.log(id, m.context, "tool", m.tool_call, "reason", m.reasoning, "vision", m.vision, "paid", m.paid, JSON.stringify(m.cost));
+}
 if (errors.length) console.log(errors);
