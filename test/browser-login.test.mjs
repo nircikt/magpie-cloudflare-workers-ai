@@ -106,6 +106,18 @@ test("mintDashboardToken surfaces Cloudflare errors without leaking the session"
   );
 });
 
+test("mintDashboardToken rejects a non-string atok", async () => {
+  await assert.rejects(
+    () => mintDashboardToken({
+      atok: true,
+      cookies: [{ name: "vses2", value: "session", domain: ".cloudflare.com" }],
+      accountId: ACCOUNT_ID,
+      fetchImpl: async () => { throw new Error("should not be called"); },
+    }),
+    /缺少 atok/,
+  );
+});
+
 test("browserCloudflareLogin reports a missing Chromium browser", async () => {
   await assert.rejects(
     () => browserCloudflareLogin({ findBrowserImpl: () => null }),

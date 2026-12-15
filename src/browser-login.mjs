@@ -314,7 +314,7 @@ export async function mintDashboardToken({
   timeoutMs = 30_000,
   signal,
 } = {}) {
-  if (!atok) throw new Error("Cloudflare 登录会话缺少 atok，请重新登录");
+  if (!atok || typeof atok !== "string") throw new Error("Cloudflare 登录会话缺少 atok，请重新登录");
   const cookieHeader = cookieHeaderOf(cookiesForCloudflare(cookies));
   if (!cookieHeader) throw new Error("没有读取到 Cloudflare 登录 Cookie");
   const cookieValue = cookieHeader;
@@ -385,7 +385,7 @@ const PAGE_STATE = `(async () => {
   const accountsJson = await accountsRes.json().catch(() => null);
   const userJson = userRes ? await userRes.json().catch(() => null) : null;
   return {
-    atok: true,
+    atok,
     origin: location.origin,
     userAgent: navigator.userAgent,
     accountsStatus: accountsRes.status,

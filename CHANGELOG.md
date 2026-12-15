@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-15)
+
+- Fixed browser login passing a boolean instead of the real dashboard `atok` header, which made Cloudflare answer `Invalid request headers`.
+- Added a guard that rejects non-string atok values before any token-creation request.
+
 ## 0.2.0 (2026-12-15)
 
 - Added browser login: opens an isolated Chromium window, waits for Cloudflare dashboard sign-in, creates a scoped API token (Workers AI Write, Account Settings Read, Account Analytics Read) through the dashboard session, and closes the window on success.
